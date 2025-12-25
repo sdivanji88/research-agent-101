@@ -13,7 +13,7 @@ Design philosophy:
 import logging
 from typing import Optional
 
-from anthropic import Anthropic
+from anthropic import AsyncAnthropic
 
 from ..agents import (
     ArxivAgent,
@@ -69,8 +69,8 @@ class ResearchOrchestrator:
         # Initialize Anthropic client (shared across all agents)
         # Configure SSL verification for corporate proxies/firewalls
         import httpx
-        http_client = httpx.Client(verify=verify_ssl) if not verify_ssl else None
-        self._client = Anthropic(api_key=anthropic_api_key, http_client=http_client)
+        self._http_client = httpx.AsyncClient(verify=verify_ssl) if not verify_ssl else None
+        self._client = AsyncAnthropic(api_key=anthropic_api_key, http_client=self._http_client)
 
         # Initialize tools
         self._reflection_tool = ReflectionTool(client=self._client, model=model)
@@ -420,10 +420,12 @@ class ResearchOrchestrator:
             error=error,
         )
 
-    def cleanup(self) -> None:
+    async def cleanup(self) -> None:
         """Clean up resources (close HTTP clients, etc.).
 
         Call this when done with the orchestrator to ensure proper cleanup.
         """
-        self._web_search_tool.close()
+        await self._web_search_tool.close()
+        if self._http_client:
+            await self._http_client.aclose()
         logger.info("Orchestrator cleanup complete")

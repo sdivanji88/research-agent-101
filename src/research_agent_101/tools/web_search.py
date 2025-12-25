@@ -10,8 +10,10 @@ Design philosophy:
 - Information hiding: Callers don't know or care which provider is used
 """
 
+import asyncio
 import logging
-from typing import Optional
+from types import TracebackType
+from typing import Optional, Type
 
 import httpx
 from tavily import TavilyClient
@@ -48,7 +50,7 @@ class WebSearchTool:
         """
         self._tavily_client = TavilyClient(api_key=tavily_api_key) if tavily_api_key else None
         self._searchxng_url = searchxng_url
-        self._http_client = httpx.Client(timeout=30.0)
+        self._http_client = httpx.AsyncClient(timeout=30.0)
 
     async def search(
         self,
@@ -79,7 +81,10 @@ class WebSearchTool:
         # Try Tavily first
         if self._tavily_client:
             try:
-                results = await self._search_tavily(query, max_results, search_depth)
+                # Tavily client is synchronous, so we run it in a thread pool
+                results = await asyncio.to_thread(
+                    self._search_tavily, query, max_results, search_depth
+                )
                 if results:
                     logger.info(f"Tavily search successful: {len(results)} results")
                     return results
@@ -96,13 +101,16 @@ class WebSearchTool:
             # Return empty list rather than raising - defines error out of existence
             return []
 
-    async def _search_tavily(
+    def _search_tavily(
         self,
         query: str,
         max_results: int,
         search_depth: str,
     ) -> list[Source]:
         """Search using Tavily API.
+
+        This is a synchronous method because Tavily client is synchronous.
+        It's wrapped with asyncio.to_thread() when called from async context.
 
         Why private: Implementation detail. Callers use search(), not this method.
 
@@ -117,7 +125,7 @@ class WebSearchTool:
         Raises:
             Exception: If Tavily API call fails
         """
-        # Tavily is synchronous, but we can call it directly
+        # Tavily client is synchronous
         response = self._tavily_client.search(
             query=query,
             max_results=max_results,
@@ -166,7 +174,7 @@ class WebSearchTool:
             "pageno": 1,
         }
 
-        response = self._http_client.get(
+        response = await self._http_client.get(
             f"{self._searchxng_url}/search",
             params=params,
         )
@@ -190,18 +198,23 @@ class WebSearchTool:
 
         return sources
 
-    def close(self) -> None:
+    async def close(self) -> None:
         """Close HTTP client connections.
 
         Call this when done with the search tool to clean up resources.
         This follows proper resource management patterns.
         """
-        self._http_client.close()
+        await self._http_client.aclose()
 
-    def __enter__(self) -> "WebSearchTool":
-        """Context manager entry."""
+    async def __aenter__(self) -> "WebSearchTool":
+        """Async context manager entry."""
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb) -> None:  # type: ignore
-        """Context manager exit - ensures cleanup."""
-        self.close()
+    async def __aexit__(
+        self,
+        exc_type: Optional[Type[BaseException]],
+        exc_val: Optional[BaseException],
+        exc_tb: Optional[TracebackType],
+    ) -> None:
+        """Async context manager exit - ensures cleanup."""
+        await self.close()

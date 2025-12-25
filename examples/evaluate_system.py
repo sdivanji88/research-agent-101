@@ -600,9 +600,9 @@ Return ONLY the JSON, no other text."""
 
         return "".join(report)
 
-    def cleanup(self):
+    async def cleanup(self):
         """Clean up resources."""
-        self.orchestrator.cleanup()
+        await self.orchestrator.cleanup()
 
 
 async def main():
@@ -683,7 +683,7 @@ async def main():
     print(report.split("## Aggregate Performance Metrics")[1].split("## Recommendations")[0])
 
     # Cleanup
-    evaluator.cleanup()
+    await evaluator.cleanup()
     print("\nEvaluation complete!")
 
 

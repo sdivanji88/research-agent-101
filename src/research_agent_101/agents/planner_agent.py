@@ -190,7 +190,7 @@ FOCUS AREAS:
 CONSTRAINTS:
 - (list any constraints, or "None" if no specific constraints)"""
 
-        response = self._call_claude(prompt)
+        response = await self._call_claude(prompt)
 
         # Parse response
         queries = []

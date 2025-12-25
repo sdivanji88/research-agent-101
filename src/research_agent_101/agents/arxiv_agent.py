@@ -215,5 +215,5 @@ Papers found:
 
 Please provide a well-structured academic summary in markdown format. Use proper citations and emphasize research quality."""
 
-        summary = self._call_claude(prompt)
+        summary = await self._call_claude(prompt)
         return summary

@@ -11,7 +11,7 @@ a task and get back structured reasoning.
 
 from typing import Optional
 
-from anthropic import Anthropic
+from anthropic import AsyncAnthropic
 from pydantic import BaseModel, Field
 
 
@@ -52,11 +52,11 @@ class ReflectionTool:
     - Deep module: Hides prompt engineering and parsing complexity
     """
 
-    def __init__(self, client: Anthropic, model: str = "claude-3-5-sonnet-20241022"):
+    def __init__(self, client: AsyncAnthropic, model: str = "claude-3-5-sonnet-20241022"):
         """Initialize the reflection tool.
 
         Args:
-            client: Anthropic client for API calls
+            client: Async Anthropic client for API calls
             model: Claude model to use for reflection
         """
         self._client = client
@@ -102,9 +102,9 @@ After your thinking, provide a clear conclusion with your research strategy."""
 
         user_message += "\n\nPlease think through this carefully and develop an effective research strategy."
 
-        # Use synchronous API (async version would require anthropic[asyncio])
+        # Use async API
         try:
-            response = self._client.messages.create(
+            response = await self._client.messages.create(
                 model=self._model,
                 max_tokens=4000,
                 temperature=0.7,
@@ -199,7 +199,7 @@ Draft to evaluate (with {sources_count} sources cited):
 
 Please evaluate this draft carefully and provide your critique."""
 
-        response = self._client.messages.create(
+        response = await self._client.messages.create(
             model=self._model,
             max_tokens=4000,
             temperature=0.7,
@@ -253,6 +253,7 @@ Please evaluate this draft carefully and provide your critique."""
             # Look for numbered steps (1., 2., etc.) or bullet points
             if (
                 line
+                and len(line) > 0
                 and (
                     line[0].isdigit()
                     or line.startswith("-")

@@ -9,6 +9,7 @@ Design philosophy:
 - Pull complexity downward: Date formatting, author parsing, etc. handled internally
 """
 
+import asyncio
 import logging
 from datetime import datetime
 from typing import Optional
@@ -88,17 +89,10 @@ class ArxivSearchTool:
             query = f"cat:{category} AND ({query})"
 
         try:
-            search = arxiv.Search(
-                query=query,
-                max_results=max_results,
-                sort_by=self._sort_by,
+            # Arxiv client is synchronous, so we run it in a thread pool
+            sources = await asyncio.to_thread(
+                self._search_sync, query, max_results
             )
-
-            sources = []
-            for result in self._client.results(search):
-                source = self._convert_to_source(result)
-                sources.append(source)
-
             logger.info(f"Arxiv search successful: {len(sources)} results")
             return sources
 
@@ -106,6 +100,32 @@ class ArxivSearchTool:
             logger.error(f"Arxiv search failed: {e}")
             # Return empty list rather than raising - defines error out of existence
             return []
+
+    def _search_sync(self, query: str, max_results: int) -> list[Source]:
+        """Synchronous helper for searching Arxiv.
+
+        This is a private helper that performs the actual synchronous Arxiv API call.
+        It's wrapped with asyncio.to_thread() when called from async context.
+
+        Args:
+            query: Search query
+            max_results: Maximum results to return
+
+        Returns:
+            List of Source objects
+        """
+        search = arxiv.Search(
+            query=query,
+            max_results=max_results,
+            sort_by=self._sort_by,
+        )
+
+        sources = []
+        for result in self._client.results(search):
+            source = self._convert_to_source(result)
+            sources.append(source)
+
+        return sources
 
     def _convert_to_source(self, result: arxiv.Result) -> Source:
         """Convert an Arxiv result to our Source model.
@@ -165,15 +185,30 @@ class ArxivSearchTool:
             Source object with paper details, or None if not found.
         """
         try:
-            search = arxiv.Search(id_list=[arxiv_id])
-            results = list(self._client.results(search))
-
-            if results:
-                return self._convert_to_source(results[0])
-            else:
-                logger.warning(f"No paper found for ID: {arxiv_id}")
-                return None
+            # Arxiv client is synchronous, so we run it in a thread pool
+            return await asyncio.to_thread(self._get_paper_details_sync, arxiv_id)
 
         except Exception as e:
             logger.error(f"Failed to fetch paper {arxiv_id}: {e}")
+            return None
+
+    def _get_paper_details_sync(self, arxiv_id: str) -> Optional[Source]:
+        """Synchronous helper for fetching paper details by ID.
+
+        This is a private helper that performs the actual synchronous Arxiv API call.
+        It's wrapped with asyncio.to_thread() when called from async context.
+
+        Args:
+            arxiv_id: Arxiv paper ID
+
+        Returns:
+            Source object with paper details, or None if not found
+        """
+        search = arxiv.Search(id_list=[arxiv_id])
+        results = list(self._client.results(search))
+
+        if results:
+            return self._convert_to_source(results[0])
+        else:
+            logger.warning(f"No paper found for ID: {arxiv_id}")
             return None

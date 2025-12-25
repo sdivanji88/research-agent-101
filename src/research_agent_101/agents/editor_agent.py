@@ -204,7 +204,7 @@ APPROVED: yes/no
 MISSING: (list missing topics)
 SUGGESTIONS: (list specific suggestions)"""
 
-        response = self._call_claude(prompt)
+        response = await self._call_claude(prompt)
 
         # Parse response (simple text parsing)
         approved = "APPROVED: yes" in response or "approved" in response.lower()[:200]
@@ -281,7 +281,7 @@ Please provide a refined version that addresses these issues. Focus on:
 
 Maintain the academic tone and all citations. Return the full refined draft in markdown format."""
 
-        refined = self._call_claude(prompt)
+        refined = await self._call_claude(prompt)
         return refined
 
     def _format_editor_result(

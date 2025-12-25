@@ -107,7 +107,7 @@ async def main():
 
     finally:
         # Clean up resources
-        orchestrator.cleanup()
+        await orchestrator.cleanup()
         print("\n✨ Done!")
 
 

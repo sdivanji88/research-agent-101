@@ -248,5 +248,5 @@ IMPORTANT: You MUST cite sources throughout the text. When you reference a findi
 
 The draft should be comprehensive but focused, emphasizing quality and relevance over length. Do NOT include the bibliography section - that will be added separately."""
 
-        draft = self._call_claude(prompt)
+        draft = await self._call_claude(prompt)
         return draft

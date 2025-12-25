@@ -41,7 +41,7 @@ class TestWebSearchToolInitialization:
 
     def test_http_client_created(self):
         """Test that HTTP client is created with proper timeout."""
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_client:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_client:
             WebSearchTool()
 
             mock_client.assert_called_once_with(timeout=30.0)
@@ -158,11 +158,11 @@ class TestWebSearchSuccessfulTavilySearch:
             mock_tavily_client.search = MagicMock(return_value=mock_tavily_response)
             mock_tavily_class.return_value = mock_tavily_client
 
-            with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+            with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
                 mock_http_client = MagicMock()
                 mock_response = MagicMock()
                 mock_response.json.return_value = mock_searchxng_response
-                mock_http_client.get.return_value = mock_response
+                mock_http_client.get = AsyncMock(return_value=mock_response)
                 mock_http_class.return_value = mock_http_client
 
                 tool = WebSearchTool(tavily_api_key="test-key")
@@ -199,11 +199,11 @@ class TestWebSearchFallbackToSearchXNG:
             )
             mock_tavily_class.return_value = mock_tavily_client
 
-            with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+            with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
                 mock_http_client = MagicMock()
                 mock_response = MagicMock()
                 mock_response.json.return_value = mock_searchxng_response
-                mock_http_client.get.return_value = mock_response
+                mock_http_client.get = AsyncMock(return_value=mock_response)
                 mock_http_class.return_value = mock_http_client
 
                 tool = WebSearchTool(tavily_api_key="test-key")
@@ -233,11 +233,11 @@ class TestWebSearchFallbackToSearchXNG:
             ]
         }
 
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
             mock_http_client = MagicMock()
             mock_response = MagicMock()
             mock_response.json.return_value = mock_searchxng_response
-            mock_http_client.get.return_value = mock_response
+            mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
             tool = WebSearchTool()  # No Tavily API key
@@ -275,11 +275,11 @@ class TestWebSearchSearchXNGResultFormatting:
             ]
         }
 
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
             mock_http_client = MagicMock()
             mock_response = MagicMock()
             mock_response.json.return_value = mock_searchxng_response
-            mock_http_client.get.return_value = mock_response
+            mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
             tool = WebSearchTool()
@@ -307,11 +307,11 @@ class TestWebSearchSearchXNGResultFormatting:
             ]
         }
 
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
             mock_http_client = MagicMock()
             mock_response = MagicMock()
             mock_response.json.return_value = mock_searchxng_response
-            mock_http_client.get.return_value = mock_response
+            mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
             tool = WebSearchTool()
@@ -337,11 +337,11 @@ class TestWebSearchSearchXNGResultFormatting:
             ]
         }
 
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
             mock_http_client = MagicMock()
             mock_response = MagicMock()
             mock_response.json.return_value = mock_searchxng_response
-            mock_http_client.get.return_value = mock_response
+            mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
             tool = WebSearchTool()
@@ -364,11 +364,11 @@ class TestWebSearchSearchXNGResultFormatting:
             ]
         }
 
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
             mock_http_client = MagicMock()
             mock_response = MagicMock()
             mock_response.json.return_value = mock_searchxng_response
-            mock_http_client.get.return_value = mock_response
+            mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
             tool = WebSearchTool()
@@ -397,7 +397,7 @@ class TestWebSearchBothProvidersFailing:
             )
             mock_tavily_class.return_value = mock_tavily_client
 
-            with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+            with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
                 mock_http_client = MagicMock()
                 mock_http_client.get = MagicMock(
                     side_effect=httpx.HTTPError("SearchXNG error")
@@ -417,7 +417,7 @@ class TestWebSearchBothProvidersFailing:
     async def test_searchxng_http_error_returns_empty_list(self):
         """Test that HTTP errors from SearchXNG result in empty list."""
         # Arrange
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
             mock_http_client = MagicMock()
             mock_response = MagicMock()
             mock_response.raise_for_status = MagicMock(
@@ -442,7 +442,7 @@ class TestWebSearchBothProvidersFailing:
     async def test_searchxng_json_decode_error_returns_empty_list(self):
         """Test that JSON decode errors from SearchXNG result in empty list."""
         # Arrange
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
             mock_http_client = MagicMock()
             mock_response = MagicMock()
             mock_response.raise_for_status = MagicMock()  # No HTTP error
@@ -462,57 +462,65 @@ class TestWebSearchBothProvidersFailing:
 class TestWebSearchResourceManagement:
     """Test resource cleanup and context manager usage."""
 
-    def test_close_method_closes_http_client(self):
+    @pytest.mark.asyncio
+    async def test_close_method_closes_http_client(self):
         """Test that close() method closes the HTTP client."""
         # Arrange
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
             mock_http_client = MagicMock()
+            mock_http_client.aclose = AsyncMock()
             mock_http_class.return_value = mock_http_client
 
             tool = WebSearchTool()
 
             # Act
-            tool.close()
+            await tool.close()
 
             # Assert
-            mock_http_client.close.assert_called_once()
+            mock_http_client.aclose.assert_called_once()
 
-    def test_context_manager_enter_returns_self(self):
-        """Test that __enter__ returns the tool instance."""
+    @pytest.mark.asyncio
+    async def test_context_manager_enter_returns_self(self):
+        """Test that __aenter__ returns the tool instance."""
         # Arrange & Act
         tool = WebSearchTool()
 
         # Assert
-        assert tool.__enter__() is tool
+        result = await tool.__aenter__()
+        assert result is tool
 
-    def test_context_manager_exit_closes_client(self):
-        """Test that __exit__ calls close() to clean up resources."""
+    @pytest.mark.asyncio
+    async def test_context_manager_exit_closes_client(self):
+        """Test that __aexit__ calls close() to clean up resources."""
         # Arrange
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
             mock_http_client = MagicMock()
+            mock_http_client.aclose = AsyncMock()
             mock_http_class.return_value = mock_http_client
 
             tool = WebSearchTool()
 
             # Act
-            tool.__exit__(None, None, None)
+            await tool.__aexit__(None, None, None)
 
             # Assert
-            mock_http_client.close.assert_called_once()
+            mock_http_client.aclose.assert_called_once()
 
-    def test_context_manager_full_usage(self):
-        """Test complete context manager usage pattern."""
+    @pytest.mark.asyncio
+    async def test_context_manager_full_usage(self):
+        """Test complete async context manager usage pattern."""
         # Arrange & Act
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
             mock_http_client = MagicMock()
+            mock_http_client.aclose = AsyncMock()
             mock_http_class.return_value = mock_http_client
 
-            with WebSearchTool() as tool:
+            async with WebSearchTool() as tool:
                 assert tool is not None
                 assert tool._http_client is not None
 
-            # Assert - close should be called when exiting context
-            mock_http_client.close.assert_called_once()
+            # Assert - aclose should be called when exiting context
+            mock_http_client.aclose.assert_called_once()
 
 
 class TestWebSearchEdgeCases:
@@ -524,11 +532,11 @@ class TestWebSearchEdgeCases:
         # Arrange
         mock_searchxng_response = {"results": []}
 
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
             mock_http_client = MagicMock()
             mock_response = MagicMock()
             mock_response.json.return_value = mock_searchxng_response
-            mock_http_client.get.return_value = mock_response
+            mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
             tool = WebSearchTool()
@@ -552,11 +560,11 @@ class TestWebSearchEdgeCases:
             ]
         }
 
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
             mock_http_client = MagicMock()
             mock_response = MagicMock()
             mock_response.json.return_value = mock_searchxng_response
-            mock_http_client.get.return_value = mock_response
+            mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
             tool = WebSearchTool()
@@ -578,11 +586,11 @@ class TestWebSearchEdgeCases:
             ]
         }
 
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
             mock_http_client = MagicMock()
             mock_response = MagicMock()
             mock_response.json.return_value = mock_searchxng_response
-            mock_http_client.get.return_value = mock_response
+            mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
             tool = WebSearchTool()
@@ -599,11 +607,11 @@ class TestWebSearchEdgeCases:
         # Arrange
         mock_searchxng_response = {"results": []}
 
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
             mock_http_client = MagicMock()
             mock_response = MagicMock()
             mock_response.json.return_value = mock_searchxng_response
-            mock_http_client.get.return_value = mock_response
+            mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
             tool = WebSearchTool()
@@ -625,11 +633,11 @@ class TestWebSearchEdgeCases:
         custom_url = "https://my-custom-search.local"
         mock_searchxng_response = {"results": []}
 
-        with patch("research_agent_101.tools.web_search.httpx.Client") as mock_http_class:
+        with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_http_class:
             mock_http_client = MagicMock()
             mock_response = MagicMock()
             mock_response.json.return_value = mock_searchxng_response
-            mock_http_client.get.return_value = mock_response
+            mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
             tool = WebSearchTool(searchxng_url=custom_url)

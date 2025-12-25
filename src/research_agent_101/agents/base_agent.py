@@ -13,7 +13,7 @@ Design philosophy:
 from abc import ABC, abstractmethod
 from typing import Optional
 
-from anthropic import Anthropic
+from anthropic import AsyncAnthropic
 
 from ..models import AgentResult, AgentTask, AgentType, TaskStatus
 
@@ -37,7 +37,7 @@ class BaseAgent(ABC):
 
     def __init__(
         self,
-        client: Anthropic,
+        client: AsyncAnthropic,
         agent_type: AgentType,
         model: str = "claude-3-5-sonnet-20241022",
         max_tokens: int = 4096,
@@ -46,7 +46,7 @@ class BaseAgent(ABC):
         """Initialize the base agent.
 
         Args:
-            client: Anthropic API client (shared across agents to manage rate limits)
+            client: Async Anthropic API client (shared across agents to manage rate limits)
             agent_type: Type of this agent (for result metadata)
             model: Claude model to use
             max_tokens: Maximum tokens per API call
@@ -91,7 +91,7 @@ class BaseAgent(ABC):
         """
         return f"You are a helpful AI assistant acting as a {self._agent_type.value} agent."
 
-    def _call_claude(
+    async def _call_claude(
         self,
         user_message: str,
         system_prompt: Optional[str] = None,
@@ -118,7 +118,7 @@ class BaseAgent(ABC):
         if system_prompt is None:
             system_prompt = self._get_system_prompt()
 
-        response = self._client.messages.create(
+        response = await self._client.messages.create(
             model=self._model,
             max_tokens=self._max_tokens,
             temperature=self._temperature,

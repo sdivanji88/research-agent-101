@@ -204,5 +204,5 @@ Sources found:
 
 Please provide a clear, well-organized summary in markdown format. Focus on information quality and source credibility."""
 
-        summary = self._call_claude(prompt)
+        summary = await self._call_claude(prompt)
         return summary
