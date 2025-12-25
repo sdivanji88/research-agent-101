@@ -205,3 +205,14 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Project-specific
+# Claude Code agent configurations and state
+.claude/
+
+# Evaluation outputs (regenerated on each run)
+evaluation_report.md
+evaluation_data.json
+EVALUATION_SUMMARY.md
+EVALUATION_QUICKSTART.md
+research_output.md
