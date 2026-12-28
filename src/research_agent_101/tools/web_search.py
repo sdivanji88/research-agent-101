@@ -1,14 +1,4 @@
-"""Web search tool with Tavily and SearchXNG fallback.
-
-This module provides a unified web search interface that automatically handles
-failover between search providers. Complexity of API differences, error handling,
-and rate limiting is hidden behind a simple search interface.
-
-Design philosophy:
-- Deep module: Complex provider logic hidden behind simple search() method
-- Define errors out of existence: Auto-fallback means partial failures don't propagate
-- Information hiding: Callers don't know or care which provider is used
-"""
+"""Search using only explicitly configured web providers."""
 
 import asyncio
 import logging
@@ -19,38 +9,27 @@ import httpx
 from tavily import TavilyClient
 
 from ..models import Source
+from ..utils.config import https_endpoint
 
 logger = logging.getLogger(__name__)
 
 
 class WebSearchTool:
-    """Unified web search tool with automatic provider fallback.
-
-    This tool attempts to use Tavily first (when API key is available),
-    then falls back to SearchXNG if Tavily fails or is unavailable.
-
-    Design rationale: By handling fallback logic internally, we prevent
-    every caller from needing to implement retry/fallback logic. This
-    pulls complexity downward into the module.
-    """
+    """Try Tavily first and use SearXNG only when its URL is configured."""
 
     def __init__(
         self,
         tavily_api_key: Optional[str] = None,
-        searchxng_url: str = "https://search.sapti.me",
+        searchxng_url: Optional[str] = None,
     ):
-        """Initialize the web search tool.
+        self._searchxng_url = https_endpoint(searchxng_url)
+        key = (tavily_api_key or "").strip()
+        self._tavily_client = TavilyClient(api_key=key) if key else None
+        self._http_client = httpx.AsyncClient(timeout=30.0) if self._searchxng_url else None
 
-        Args:
-            tavily_api_key: Tavily API key (optional, will use SearchXNG if not provided)
-            searchxng_url: Base URL for SearchXNG instance (default: public instance)
-
-        Note: searchxng_url default is a public instance. For production use,
-        consider hosting your own SearchXNG instance for better reliability.
-        """
-        self._tavily_client = TavilyClient(api_key=tavily_api_key) if tavily_api_key else None
-        self._searchxng_url = searchxng_url
-        self._http_client = httpx.AsyncClient(timeout=30.0)
+    @property
+    def enabled(self) -> bool:
+        return self._tavily_client is not None or self._searchxng_url is not None
 
     async def search(
         self,
@@ -58,27 +37,7 @@ class WebSearchTool:
         max_results: int = 10,
         search_depth: str = "advanced",
     ) -> list[Source]:
-        """Perform a web search and return structured results.
-
-        This method tries Tavily first (if available), then falls back to
-        SearchXNG if needed. The caller doesn't need to know which provider
-        was used - they just get back a list of Sources.
-
-        Design: This is the core interface of the module. Simple signature,
-        powerful functionality. All error handling and provider switching
-        is internal.
-
-        Args:
-            query: Search query string
-            max_results: Maximum number of results to return (default: 10)
-            search_depth: Search depth for Tavily ("basic" or "advanced")
-
-        Returns:
-            List of Source objects with search results. Returns empty list
-            if both providers fail (defining failure out of existence - an
-            empty result set is valid, not an error).
-        """
-        # Try Tavily first
+        """Return sources from configured providers, or an empty list if unavailable."""
         if self._tavily_client:
             try:
                 # Tavily client is synchronous, so we run it in a thread pool
@@ -88,16 +47,18 @@ class WebSearchTool:
                 if results:
                     logger.info(f"Tavily search successful: {len(results)} results")
                     return results
-            except Exception as e:
-                logger.warning(f"Tavily search failed: {e}. Falling back to SearchXNG.")
+            except Exception:
+                logger.warning("Tavily search failed")
 
-        # Fallback to SearchXNG
+        if not self._searchxng_url:
+            return []
+
         try:
             results = await self._search_searchxng(query, max_results)
-            logger.info(f"SearchXNG search successful: {len(results)} results")
+            logger.info(f"SearXNG search successful: {len(results)} results")
             return results
-        except Exception as e:
-            logger.error(f"SearchXNG search failed: {e}")
+        except Exception:
+            logger.error("SearXNG search failed")
             # Return empty list rather than raising - defines error out of existence
             return []
 
@@ -151,12 +112,12 @@ class WebSearchTool:
         query: str,
         max_results: int,
     ) -> list[Source]:
-        """Search using SearchXNG API.
+        """Search using SearXNG API.
 
         Why private: Implementation detail. Callers use search(), not this method.
 
-        SearchXNG is an open-source metasearch engine that aggregates results
-        from multiple search engines without tracking users.
+        SearXNG is an open-source metasearch engine that aggregates results
+        from multiple search engines.
 
         Args:
             query: Search query
@@ -166,8 +127,10 @@ class WebSearchTool:
             List of Source objects
 
         Raises:
-            Exception: If SearchXNG API call fails
+            Exception: If SearXNG API call fails
         """
+        if self._http_client is None:
+            return []
         params = {
             "q": query,
             "format": "json",
@@ -184,7 +147,7 @@ class WebSearchTool:
         sources = []
 
         for result in data.get("results", [])[:max_results]:
-            # SearchXNG doesn't provide relevance scores
+            # SearXNG doesn't provide relevance scores
             # We could implement our own scoring based on position, but
             # for now we'll leave it as None
             source = Source(
@@ -204,7 +167,8 @@ class WebSearchTool:
         Call this when done with the search tool to clean up resources.
         This follows proper resource management patterns.
         """
-        await self._http_client.aclose()
+        if self._http_client is not None:
+            await self._http_client.aclose()
 
     async def __aenter__(self) -> "WebSearchTool":
         """Async context manager entry."""

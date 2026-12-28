@@ -22,6 +22,8 @@ def clear_env_vars(monkeypatch, tmp_path):
     env_vars = [
         "ANTHROPIC_API_KEY",
         "TAVILY_API_KEY",
+        "SEARXNG_URL",
+        "VERIFY_SSL",
         "DEFAULT_MODEL",
         "MAX_TOKENS",
         "TEMPERATURE",
@@ -361,3 +363,18 @@ class TestConfigFieldAliases:
         assert hasattr(config, "temperature")
         assert hasattr(config, "max_iterations")
         assert hasattr(config, "timeout_seconds")
+
+
+def test_legacy_tls_disabled(monkeypatch):
+    monkeypatch.setenv("VERIFY_SSL", "false")
+    with pytest.raises(ValidationError, match="TLS"):
+        Config(ANTHROPIC_API_KEY="test")
+
+
+def test_search_endpoint(monkeypatch):
+    assert Config(ANTHROPIC_API_KEY="test").searxng_url is None
+    monkeypatch.setenv("SEARXNG_URL", "https://search.example/base/")
+    assert Config(ANTHROPIC_API_KEY="test").searxng_url == "https://search.example/base"
+    monkeypatch.setenv("SEARXNG_URL", "http://search.example")
+    with pytest.raises(ValidationError):
+        Config(ANTHROPIC_API_KEY="test")

@@ -11,9 +11,8 @@ which coordinates the multi-agent research workflow. Tests cover:
 - Async operation patterns
 """
 
-from unittest.mock import AsyncMock, MagicMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
-import httpx
 import pytest
 
 from research_agent_101.models import (
@@ -85,38 +84,25 @@ class TestOrchestratorInitialization:
         assert orchestrator._max_refinement_iterations == 5
         assert orchestrator._model == "claude-3-opus-20240229"
 
-    def test_init_with_ssl_verification_disabled(self):
-        """Test initialization with SSL verification disabled creates custom HTTP client."""
-        # Arrange & Act
+    def test_reject_disabled_tls(self):
+        with pytest.raises(ValueError, match="TLS"):
+            ResearchOrchestrator(anthropic_api_key="test", verify_ssl=False)
+
+    def test_insecure_anthropic_url(self, monkeypatch):
+        monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://example.org")
+        with pytest.raises(ValueError, match="HTTPS"):
+            ResearchOrchestrator(anthropic_api_key="test")
+
+    async def test_academic_only(self):
         with patch("research_agent_101.orchestrator.research_orchestrator.AsyncAnthropic"):
-            with patch("httpx.AsyncClient") as mock_http:
-                mock_client = MagicMock()
-                mock_http.return_value = mock_client
-
-                orchestrator = ResearchOrchestrator(
-                    anthropic_api_key="test-key",
-                    verify_ssl=False,
-                )
-
-        # Assert
-        # httpx.AsyncClient is called twice: once for orchestrator SSL config,
-        # once for WebSearchTool. Check that the first call has verify=False
-        assert mock_http.call_count == 2
-        first_call_kwargs = mock_http.call_args_list[0][1]
-        assert first_call_kwargs == {"verify": False}
-        assert orchestrator._http_client is not None
-
-    def test_init_with_ssl_verification_enabled(self):
-        """Test initialization with SSL verification enabled does not create custom HTTP client."""
-        # Arrange & Act
-        with patch("research_agent_101.orchestrator.research_orchestrator.AsyncAnthropic"):
-            orchestrator = ResearchOrchestrator(
-                anthropic_api_key="test-key",
-                verify_ssl=True,
-            )
-
-        # Assert
-        assert orchestrator._http_client is None
+            orch = ResearchOrchestrator(anthropic_api_key="test")
+        orch._web_search_agent.execute = AsyncMock()
+        orch._arxiv_agent.execute = AsyncMock(return_value=Mock(status=TaskStatus.COMPLETED))
+        plan = ResearchPlan(queries=["test"], focus_areas=["science"], reasoning="test")
+        results = await orch._execute_research(plan, 2)
+        orch._web_search_agent.execute.assert_not_awaited()
+        orch._arxiv_agent.execute.assert_awaited_once()
+        assert results == [orch._arxiv_agent.execute.return_value]
 
 
 class TestResearchWorkflowSuccess:
@@ -364,7 +350,9 @@ class TestResearchPhase:
         """Test research phase executes both web and arxiv searches."""
         # Arrange
         with patch("research_agent_101.orchestrator.research_orchestrator.AsyncAnthropic"):
-            orchestrator = ResearchOrchestrator(anthropic_api_key="test-key")
+            orchestrator = ResearchOrchestrator(
+                anthropic_api_key="test-key", searxng_url="https://search.example"
+            )
 
         research_plan = ResearchPlan(
             queries=["AI safety", "machine learning"],
@@ -420,7 +408,9 @@ class TestResearchPhase:
         """Test research phase only returns completed results."""
         # Arrange
         with patch("research_agent_101.orchestrator.research_orchestrator.AsyncAnthropic"):
-            orchestrator = ResearchOrchestrator(anthropic_api_key="test-key")
+            orchestrator = ResearchOrchestrator(
+                anthropic_api_key="test-key", searxng_url="https://search.example"
+            )
 
         research_plan = ResearchPlan(
             queries=["test"],
@@ -460,7 +450,9 @@ class TestResearchPhase:
         """Test research phase returns empty list if all searches fail."""
         # Arrange
         with patch("research_agent_101.orchestrator.research_orchestrator.AsyncAnthropic"):
-            orchestrator = ResearchOrchestrator(anthropic_api_key="test-key")
+            orchestrator = ResearchOrchestrator(
+                anthropic_api_key="test-key", searxng_url="https://search.example"
+            )
 
         research_plan = ResearchPlan(
             queries=["test"],
@@ -848,7 +840,9 @@ class TestErrorHandling:
         """Test that no research results returns error."""
         # Arrange
         with patch("research_agent_101.orchestrator.research_orchestrator.AsyncAnthropic"):
-            orchestrator = ResearchOrchestrator(anthropic_api_key="test-key")
+            orchestrator = ResearchOrchestrator(
+                anthropic_api_key="test-key", searxng_url="https://search.example"
+            )
 
         research_plan = ResearchPlan(
             queries=["test"],
@@ -967,55 +961,15 @@ class TestResourceCleanup:
                 tavily_api_key="test-tavily",
             )
 
+        orchestrator._client.close = AsyncMock()
         orchestrator._web_search_tool.close = AsyncMock()
 
         # Act
         await orchestrator.cleanup()
 
         # Assert
-        orchestrator._web_search_tool.close.assert_called_once()
-
-    @pytest.mark.asyncio
-    async def test_cleanup_closes_http_client_when_present(self):
-        """Test cleanup() closes HTTP client when SSL verification is disabled."""
-        # Arrange
-        with patch("research_agent_101.orchestrator.research_orchestrator.AsyncAnthropic"):
-            with patch("httpx.AsyncClient") as mock_http:
-                mock_client = MagicMock()
-                mock_client.aclose = AsyncMock()
-                mock_http.return_value = mock_client
-
-                orchestrator = ResearchOrchestrator(
-                    anthropic_api_key="test-key",
-                    verify_ssl=False,
-                )
-
-                orchestrator._web_search_tool.close = AsyncMock()
-
-                # Act
-                await orchestrator.cleanup()
-
-                # Assert
-                mock_client.aclose.assert_called_once()
-
-    @pytest.mark.asyncio
-    async def test_cleanup_skips_http_client_when_not_present(self):
-        """Test cleanup() doesn't crash when HTTP client is None."""
-        # Arrange
-        with patch("research_agent_101.orchestrator.research_orchestrator.AsyncAnthropic"):
-            orchestrator = ResearchOrchestrator(
-                anthropic_api_key="test-key",
-                verify_ssl=True,  # No custom HTTP client
-            )
-
-        orchestrator._web_search_tool.close = AsyncMock()
-
-        # Act - should not raise
-        await orchestrator.cleanup()
-
-        # Assert
-        orchestrator._web_search_tool.close.assert_called_once()
-
+        orchestrator._web_search_tool.close.assert_awaited_once()
+        orchestrator._client.close.assert_awaited_once()
 
 class TestCreateErrorResult:
     """Test the error result creation helper."""
@@ -1216,7 +1170,9 @@ class TestEdgeCases:
         """Test workflow with max_sources_per_query=0."""
         # Arrange
         with patch("research_agent_101.orchestrator.research_orchestrator.AsyncAnthropic"):
-            orchestrator = ResearchOrchestrator(anthropic_api_key="test-key")
+            orchestrator = ResearchOrchestrator(
+                anthropic_api_key="test-key", searxng_url="https://search.example"
+            )
 
         research_plan = ResearchPlan(
             queries=["test"],

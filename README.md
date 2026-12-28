@@ -65,6 +65,28 @@ Edit `.env` and add your Anthropic API key:
 ANTHROPIC_API_KEY=your_api_key_here
 ```
 
+### Where your research goes
+
+The examples send prompts and source material to Anthropic and search queries to
+arXiv. Web search is off by default. To enable it, set one or both of these
+values in your local `.env` file.
+
+- `TAVILY_API_KEY` sends web queries to Tavily.
+- `SEARXNG_URL` sends queries to the HTTPS SearXNG instance you choose.
+  Use its base URL, without `/search`, and ensure it supports JSON responses.
+  The instance can log queries and forward them to other search engines.
+
+With both configured, SearXNG receives a query only if Tavily fails or returns
+no results. When using Python directly, pass `tavily_api_key` and/or
+`searxng_url` to `ResearchOrchestrator`. Research questions and queries can
+also appear in local logs. Keep sensitive material out of shared examples.
+
+TLS certificate verification is mandatory. Remove any old `VERIFY_SSL=false`
+setting. For a trusted proxy, export `SSL_CERT_FILE` (HTTPX) and
+`REQUESTS_CA_BUNDLE` (Requests) in your shell before starting Python.
+Point both at a PEM bundle containing the trusted roots you need.
+An `ANTHROPIC_BASE_URL` override must use HTTPS.
+
 ### Running Your First Agent
 
 ```python

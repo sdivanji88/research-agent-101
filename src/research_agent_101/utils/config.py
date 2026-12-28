@@ -3,9 +3,27 @@
 import os
 from typing import Optional
 
-from dotenv import load_dotenv
-from pydantic import ConfigDict, Field, field_validator
+import httpx
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def https_endpoint(value: str | None) -> str | None:
+    """Allow only explicit HTTPS base URLs, with an optional path prefix."""
+    if not value or not value.strip():
+        return None
+    try:
+        url = httpx.URL(value.strip())
+    except httpx.InvalidURL:
+        raise ValueError("Invalid HTTPS endpoint") from None
+    if url.scheme != "https" or not url.host or url.userinfo or url.query or url.fragment:
+        raise ValueError("Expected an HTTPS base URL without credentials, query or fragment")
+    return str(url).rstrip("/")
+
+
+def anthropic_endpoint() -> str:
+    """Validate the SDK's environment override before passing it to either client."""
+    return https_endpoint(os.getenv("ANTHROPIC_BASE_URL")) or "https://api.anthropic.com"
 
 
 class Config(BaseSettings):
@@ -18,6 +36,7 @@ class Config(BaseSettings):
 
     anthropic_api_key: str = Field(..., alias="ANTHROPIC_API_KEY")
     tavily_api_key: Optional[str] = Field(default=None, alias="TAVILY_API_KEY")
+    searxng_url: str | None = Field(default=None, alias="SEARXNG_URL")
     default_model: str = Field(
         default="claude-3-5-sonnet-20241022", alias="DEFAULT_MODEL"
     )
@@ -26,6 +45,15 @@ class Config(BaseSettings):
     max_iterations: int = Field(default=10, alias="MAX_ITERATIONS")
     timeout_seconds: int = Field(default=300, alias="TIMEOUT_SECONDS")
     verify_ssl: bool = Field(default=True, alias="VERIFY_SSL")
+
+    _validate_endpoint = field_validator("searxng_url")(https_endpoint)
+
+    @field_validator("verify_ssl")
+    @classmethod
+    def require_tls(cls, value: bool) -> bool:
+        if not value:
+            raise ValueError("TLS verification cannot be disabled")
+        return value
 
     @field_validator("anthropic_api_key")
     @classmethod

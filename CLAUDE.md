@@ -89,7 +89,8 @@ Configure in `.env` file (see `.env.example` for template):
 **Required:**
 ```bash
 ANTHROPIC_API_KEY=your_key_here  # Required for all agents
-TAVILY_API_KEY=your_key_here     # Required for web search functionality
+# TAVILY_API_KEY=             # Optional web search
+# SEARXNG_URL=https://search.example  # Optional fallback or standalone search
 ```
 
 **Optional (with defaults):**
@@ -99,7 +100,7 @@ MAX_TOKENS=4096                            # Maximum tokens per API request
 TEMPERATURE=0.7                            # Model temperature (0.0-1.0)
 MAX_ITERATIONS=10                          # Maximum agent iterations
 TIMEOUT_SECONDS=300                        # API request timeout
-VERIFY_SSL=true                            # SSL verification (set false only for dev with proxies)
+# TLS certificate verification is mandatory.
 ```
 
 ## Architecture Philosophy
@@ -304,7 +305,7 @@ The system follows a **plan-execute-refine** workflow orchestrated by the `Resea
 
 ### 2. Research Phase
 **Orchestrator** distributes work to specialist agents:
-- **WebSearch Agent**: Searches web using Tavily API, returns ranked results with relevance scores
+- **WebSearch Agent**: Searches via configured Tavily or SearXNG providers, returns ranked results with relevance scores
 - **ArXiv Agent**: Queries academic papers, extracts metadata and abstracts
 - **Citation Manager**: Tracks sources, deduplicates, generates formatted citations
 

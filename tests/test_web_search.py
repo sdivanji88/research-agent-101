@@ -23,14 +23,14 @@ class TestWebSearchToolInitialization:
 
             mock_tavily.assert_called_once_with(api_key="test-key")
             assert tool._tavily_client is not None
-            assert tool._searchxng_url == "https://search.sapti.me"
+            assert tool._searchxng_url is None
 
     def test_init_without_tavily_key(self):
         """Test initialization without Tavily API key skips Tavily client creation."""
         tool = WebSearchTool()
 
         assert tool._tavily_client is None
-        assert tool._searchxng_url == "https://search.sapti.me"
+        assert tool._searchxng_url is None
 
     def test_init_with_custom_searchxng_url(self):
         """Test initialization with custom SearchXNG URL."""
@@ -42,7 +42,7 @@ class TestWebSearchToolInitialization:
     def test_http_client_created(self):
         """Test that HTTP client is created with proper timeout."""
         with patch("research_agent_101.tools.web_search.httpx.AsyncClient") as mock_client:
-            WebSearchTool()
+            WebSearchTool(searchxng_url="https://search.example")
 
             mock_client.assert_called_once_with(timeout=30.0)
 
@@ -165,7 +165,7 @@ class TestWebSearchSuccessfulTavilySearch:
                 mock_http_client.get = AsyncMock(return_value=mock_response)
                 mock_http_class.return_value = mock_http_client
 
-                tool = WebSearchTool(tavily_api_key="test-key")
+                tool = WebSearchTool(tavily_api_key="test-key", searchxng_url="https://search.example")
 
                 # Act
                 results = await tool.search(query="test query")
@@ -206,7 +206,7 @@ class TestWebSearchFallbackToSearchXNG:
                 mock_http_client.get = AsyncMock(return_value=mock_response)
                 mock_http_class.return_value = mock_http_client
 
-                tool = WebSearchTool(tavily_api_key="test-key")
+                tool = WebSearchTool(tavily_api_key="test-key", searchxng_url="https://search.example")
 
                 # Act
                 results = await tool.search(query="test query", max_results=10)
@@ -240,7 +240,7 @@ class TestWebSearchFallbackToSearchXNG:
             mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
-            tool = WebSearchTool()  # No Tavily API key
+            tool = WebSearchTool(searchxng_url="https://search.example")  # No Tavily API key
 
             # Act
             results = await tool.search(query="test query", max_results=10)
@@ -255,7 +255,7 @@ class TestWebSearchFallbackToSearchXNG:
             # Verify SearchXNG was called with correct parameters
             mock_http_client.get.assert_called_once()
             call_args = mock_http_client.get.call_args
-            assert call_args[0][0] == "https://search.sapti.me/search"
+            assert call_args[0][0] == "https://search.example/search"
             assert call_args[1]["params"]["q"] == "test query"
             assert call_args[1]["params"]["format"] == "json"
             assert call_args[1]["params"]["pageno"] == 1
@@ -282,7 +282,7 @@ class TestWebSearchSearchXNGResultFormatting:
             mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
-            tool = WebSearchTool()
+            tool = WebSearchTool(searchxng_url="https://search.example")
 
             # Act
             results = await tool.search(query="test query", max_results=5)
@@ -314,7 +314,7 @@ class TestWebSearchSearchXNGResultFormatting:
             mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
-            tool = WebSearchTool()
+            tool = WebSearchTool(searchxng_url="https://search.example")
 
             # Act
             results = await tool.search(query="test query")
@@ -344,7 +344,7 @@ class TestWebSearchSearchXNGResultFormatting:
             mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
-            tool = WebSearchTool()
+            tool = WebSearchTool(searchxng_url="https://search.example")
 
             # Act
             results = await tool.search(query="test query")
@@ -371,7 +371,7 @@ class TestWebSearchSearchXNGResultFormatting:
             mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
-            tool = WebSearchTool()
+            tool = WebSearchTool(searchxng_url="https://search.example")
 
             # Act
             results = await tool.search(query="test query")
@@ -404,7 +404,7 @@ class TestWebSearchBothProvidersFailing:
                 )
                 mock_http_class.return_value = mock_http_client
 
-                tool = WebSearchTool(tavily_api_key="test-key")
+                tool = WebSearchTool(tavily_api_key="test-key", searchxng_url="https://search.example")
 
                 # Act
                 results = await tool.search(query="test query")
@@ -430,7 +430,7 @@ class TestWebSearchBothProvidersFailing:
             mock_http_client.get.return_value = mock_response
             mock_http_class.return_value = mock_http_client
 
-            tool = WebSearchTool()
+            tool = WebSearchTool(searchxng_url="https://search.example")
 
             # Act
             results = await tool.search(query="test query")
@@ -450,7 +450,7 @@ class TestWebSearchBothProvidersFailing:
             mock_http_client.get.return_value = mock_response
             mock_http_class.return_value = mock_http_client
 
-            tool = WebSearchTool()
+            tool = WebSearchTool(searchxng_url="https://search.example")
 
             # Act
             results = await tool.search(query="test query")
@@ -471,7 +471,7 @@ class TestWebSearchResourceManagement:
             mock_http_client.aclose = AsyncMock()
             mock_http_class.return_value = mock_http_client
 
-            tool = WebSearchTool()
+            tool = WebSearchTool(searchxng_url="https://search.example")
 
             # Act
             await tool.close()
@@ -483,7 +483,7 @@ class TestWebSearchResourceManagement:
     async def test_context_manager_enter_returns_self(self):
         """Test that __aenter__ returns the tool instance."""
         # Arrange & Act
-        tool = WebSearchTool()
+        tool = WebSearchTool(searchxng_url="https://search.example")
 
         # Assert
         result = await tool.__aenter__()
@@ -498,7 +498,7 @@ class TestWebSearchResourceManagement:
             mock_http_client.aclose = AsyncMock()
             mock_http_class.return_value = mock_http_client
 
-            tool = WebSearchTool()
+            tool = WebSearchTool(searchxng_url="https://search.example")
 
             # Act
             await tool.__aexit__(None, None, None)
@@ -515,7 +515,7 @@ class TestWebSearchResourceManagement:
             mock_http_client.aclose = AsyncMock()
             mock_http_class.return_value = mock_http_client
 
-            async with WebSearchTool() as tool:
+            async with WebSearchTool(searchxng_url="https://search.example") as tool:
                 assert tool is not None
                 assert tool._http_client is not None
 
@@ -539,7 +539,7 @@ class TestWebSearchEdgeCases:
             mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
-            tool = WebSearchTool()
+            tool = WebSearchTool(searchxng_url="https://search.example")
 
             # Act
             results = await tool.search(query="")
@@ -567,7 +567,7 @@ class TestWebSearchEdgeCases:
             mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
-            tool = WebSearchTool()
+            tool = WebSearchTool(searchxng_url="https://search.example")
 
             # Act
             results = await tool.search(query="test", max_results=0)
@@ -593,7 +593,7 @@ class TestWebSearchEdgeCases:
             mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
-            tool = WebSearchTool()
+            tool = WebSearchTool(searchxng_url="https://search.example")
 
             # Act
             results = await tool.search(query="test", max_results=1000)
@@ -614,7 +614,7 @@ class TestWebSearchEdgeCases:
             mock_http_client.get = AsyncMock(return_value=mock_response)
             mock_http_class.return_value = mock_http_client
 
-            tool = WebSearchTool()
+            tool = WebSearchTool(searchxng_url="https://search.example")
 
             # Act
             special_query = "test & query with <special> chars?"
@@ -675,3 +675,27 @@ class TestWebSearchEdgeCases:
             # Assert
             call_args = mock_tavily_client.search.call_args
             assert call_args[1]["search_depth"] == "advanced"
+
+
+@pytest.mark.parametrize("url", ["http://example.org", "https://", "example.org", "https://a@b/"])
+def test_direct_http_rejected(url):
+    with pytest.raises(ValueError):
+        WebSearchTool(searchxng_url=url)
+
+
+async def test_blank_providers():
+    with patch("httpx.AsyncClient") as client:
+        tool = WebSearchTool(tavily_api_key=" ", searchxng_url=" ")
+        assert not tool.enabled
+        assert await tool.search("test") == []
+        client.assert_not_called()
+
+
+@pytest.mark.parametrize("error", [None, RuntimeError("unavailable")])
+async def test_no_implicit_fallback(error):
+    tool = WebSearchTool(tavily_api_key="test-key")
+    with patch.object(tool, "_search_tavily", return_value=[], side_effect=error), patch.object(
+        tool, "_search_searchxng", new_callable=AsyncMock
+    ) as fallback:
+        assert await tool.search("test") == []
+        fallback.assert_not_awaited()

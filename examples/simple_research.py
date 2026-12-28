@@ -45,15 +45,12 @@ async def main():
 
     # Initialize the orchestrator
     print("\n📋 Initializing research orchestrator...")
-    if not config.verify_ssl:
-        print("⚠️  WARNING: SSL verification is disabled. Only use this in development/testing!")
-
     orchestrator = ResearchOrchestrator(
         anthropic_api_key=config.anthropic_api_key,
         tavily_api_key=config.tavily_api_key,
         max_refinement_iterations=3,
         model=config.default_model,
-        verify_ssl=config.verify_ssl,
+        searxng_url=config.searxng_url,
     )
 
     # Define research question

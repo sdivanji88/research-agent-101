@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 from anthropic import Anthropic
 from research_agent_101.models import AgentResult, Source, TaskStatus
 from research_agent_101.orchestrator import ResearchOrchestrator
-from research_agent_101.utils import Config
+from research_agent_101.utils.config import Config, anthropic_endpoint
 
 # Set up logging
 logging.basicConfig(
@@ -79,12 +79,12 @@ class SystemEvaluator:
             tavily_api_key=config.tavily_api_key,
             max_refinement_iterations=3,
             model=config.default_model,
-            verify_ssl=config.verify_ssl,
+            searxng_url=config.searxng_url,
         )
         # LLM client for LLM-as-judge evaluations
-        import httpx
-        http_client = httpx.Client(verify=config.verify_ssl) if not config.verify_ssl else None
-        self.llm_client = Anthropic(api_key=config.anthropic_api_key, http_client=http_client)
+        self.llm_client = Anthropic(
+            api_key=config.anthropic_api_key, base_url=anthropic_endpoint()
+        )
         self.evaluation_results: dict[str, Any] = {}
 
     async def evaluate_research_query(
@@ -602,6 +602,7 @@ Return ONLY the JSON, no other text."""
 
     async def cleanup(self):
         """Clean up resources."""
+        self.llm_client.close()
         await self.orchestrator.cleanup()
 
 

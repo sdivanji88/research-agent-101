@@ -24,6 +24,7 @@ from ..agents import (
     WebSearchAgent,
 )
 from ..models import AgentResult, AgentTask, AgentType, ResearchPlan, TaskStatus
+from ..utils.config import anthropic_endpoint
 from ..tools import ArxivSearchTool, ReflectionTool, WebSearchTool
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,8 @@ class ResearchOrchestrator:
         max_refinement_iterations: int = 3,
         model: str = "claude-3-5-sonnet-20241022",
         verify_ssl: bool = True,
+        *,
+        searxng_url: str | None = None,
     ):
         """Initialize the research orchestrator.
 
@@ -58,23 +61,25 @@ class ResearchOrchestrator:
 
         Args:
             anthropic_api_key: Anthropic API key
-            tavily_api_key: Optional Tavily API key (falls back to SearchXNG if None)
+            tavily_api_key: Optional Tavily API key
             max_refinement_iterations: Maximum editor refinement loops (default: 3)
             model: Claude model to use for all agents
-            verify_ssl: Whether to verify SSL certificates (set to False for corporate proxies)
+            verify_ssl: Legacy argument. Only True is accepted.
+            searxng_url: Optional HTTPS endpoint for SearXNG.
         """
         self._max_refinement_iterations = max_refinement_iterations
         self._model = model
 
-        # Initialize Anthropic client (shared across all agents)
-        # Configure SSL verification for corporate proxies/firewalls
-        import httpx
-        self._http_client = httpx.AsyncClient(verify=verify_ssl) if not verify_ssl else None
-        self._client = AsyncAnthropic(api_key=anthropic_api_key, http_client=self._http_client)
+        if verify_ssl is not True:
+            raise ValueError("TLS verification cannot be disabled")
+        base_url = anthropic_endpoint()
+        self._web_search_tool = WebSearchTool(
+            tavily_api_key=tavily_api_key, searchxng_url=searxng_url
+        )
+        self._client = AsyncAnthropic(api_key=anthropic_api_key, base_url=base_url)
 
         # Initialize tools
         self._reflection_tool = ReflectionTool(client=self._client, model=model)
-        self._web_search_tool = WebSearchTool(tavily_api_key=tavily_api_key)
         self._arxiv_tool = ArxivSearchTool()
         self._citation_manager = CitationManager()
 
@@ -246,16 +251,16 @@ class ResearchOrchestrator:
 
         results = []
 
-        # Execute web search
-        web_task = AgentTask(
-            agent_type=AgentType.WEB_SEARCH,
-            description="Search web sources for research information",
-            context={"queries": plan.queries},
-            max_results=max_sources,
-        )
-        web_result = await self._web_search_agent.execute(web_task)
-        if web_result.status == TaskStatus.COMPLETED:
-            results.append(web_result)
+        if self._web_search_tool.enabled:
+            web_task = AgentTask(
+                agent_type=AgentType.WEB_SEARCH,
+                description="Search web sources for research information",
+                context={"queries": plan.queries},
+                max_results=max_sources,
+            )
+            web_result = await self._web_search_agent.execute(web_task)
+            if web_result.status == TaskStatus.COMPLETED:
+                results.append(web_result)
 
         # Execute Arxiv search
         arxiv_task = AgentTask(
@@ -426,6 +431,5 @@ class ResearchOrchestrator:
         Call this when done with the orchestrator to ensure proper cleanup.
         """
         await self._web_search_tool.close()
-        if self._http_client:
-            await self._http_client.aclose()
+        await self._client.close()
         logger.info("Orchestrator cleanup complete")
