@@ -699,3 +699,9 @@ async def test_no_implicit_fallback(error):
     ) as fallback:
         assert await tool.search("test") == []
         fallback.assert_not_awaited()
+
+
+@pytest.mark.parametrize("delimiter", ["?", "#"])
+def test_empty_delimiter_cannot_change_search_path(delimiter):
+    with pytest.raises(ValueError, match="HTTPS"):
+        WebSearchTool(searchxng_url="https://search.example/base" + delimiter)

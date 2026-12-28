@@ -16,7 +16,7 @@ def https_endpoint(value: str | None) -> str | None:
         url = httpx.URL(value.strip())
     except httpx.InvalidURL:
         raise ValueError("Invalid HTTPS endpoint") from None
-    if url.scheme != "https" or not url.host or url.userinfo or url.query or url.fragment:
+    if url.scheme != "https" or not url.host or url.userinfo or "?" in value or "#" in value:
         raise ValueError("Expected an HTTPS base URL without credentials, query or fragment")
     return str(url).rstrip("/")
 
