@@ -218,7 +218,7 @@ Contributions are welcome! When contributing:
 
 ## License
 
-[Add your license here]
+Licensed under the [MIT License](LICENSE).
 
 ## Acknowledgments
 

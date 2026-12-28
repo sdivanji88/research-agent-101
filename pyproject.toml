@@ -3,6 +3,8 @@ name = "research-agent-101"
 version = "0.1.0"
 description = "A multi-agent research system built with Anthropic's Claude API"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Sughosh Divanji" }
 ]
